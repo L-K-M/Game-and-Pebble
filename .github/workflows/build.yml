@@ -28,11 +28,11 @@ jobs:
       - name: Check HUD, banner and Catch layout
         run: sh tools/check_layout.sh
 
-      - name: Install pebble-tool
+      - name: Install pebble-tool and uv
         run: |
           python3 -m venv "$HOME/pebble-venv"
           "$HOME/pebble-venv/bin/pip" install --upgrade pip setuptools wheel
-          "$HOME/pebble-venv/bin/pip" install pebble-tool
+          "$HOME/pebble-venv/bin/pip" install pebble-tool uv
           echo "$HOME/pebble-venv/bin" >> "$GITHUB_PATH"
 
       - name: Install Pebble SDK
