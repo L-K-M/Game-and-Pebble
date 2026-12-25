@@ -58,7 +58,7 @@ static void build_bricks(void) {
 
 static void reset_geometry(void) {
   GRect b = layer_get_bounds(window_get_root_layer(s_window));
-  int hud = 22;
+  int hud = GP_HUD_H;
   s_fx = 0; s_fy = hud; s_fw = b.size.w; s_fh = b.size.h - hud;
   s_bw = s_fw / COLS;
   s_bh = 11;
@@ -145,10 +145,9 @@ static void render(Layer *layer, GContext *ctx) {
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, b, 0, GCornerNone);
 
-  char l[16], r[20];
-  snprintf(l, sizeof(l), "SCORE %d", s_score);
+  char r[20];
   snprintf(r, sizeof(r), "BALLS %d", s_lives);
-  gp_hud(ctx, b, l, r, COLOR_FALLBACK(GColorOrange, GColorWhite));
+  gp_hud(ctx, b, s_score, r, COLOR_FALLBACK(GColorOrange, GColorWhite));
 
   // bricks
   for (int row = 0; row < ROWS; row++) {

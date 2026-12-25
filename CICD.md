@@ -20,11 +20,13 @@ Runs on `ubuntu-latest` on every push, pull request, and manual `workflow_dispat
 2. **Setup Python** – `actions/setup-python@v5`, Python 3.12 (needed for the verify script and pebble-tool).
 3. **Setup Node** – `actions/setup-node@v4`, Node 20 (used by the Pebble build).
 4. **Sanity-check the maze** – `python3 tools/verify_maze.py` validates the maze data before building.
-5. **Install pebble-tool** – creates a venv at `$HOME/pebble-venv`, upgrades pip/setuptools/wheel,
+5. **Check the layout** – `sh tools/check_layout.sh` verifies HUD/banner/LCD anchors stay
+   inside the visible area on every target platform, including the round displays.
+6. **Install pebble-tool** – creates a venv at `$HOME/pebble-venv`, upgrades pip/setuptools/wheel,
    installs `pebble-tool`, and adds the venv's `bin` to `GITHUB_PATH`.
-6. **Install Pebble SDK** – `yes | pebble sdk install latest` (auto-accepts prompts).
-7. **Build** – `pebble build` compiles the app into `build/*.pbw`.
-8. **Upload .pbw** – `actions/upload-artifact@v4` uploads `build/*.pbw` as the
+7. **Install Pebble SDK** – `yes | pebble sdk install latest` (auto-accepts prompts).
+8. **Build** – `pebble build` compiles the app into `build/*.pbw`.
+9. **Upload .pbw** – `actions/upload-artifact@v4` uploads `build/*.pbw` as the
    `Game-and-Pebble-pbw` artifact (`if-no-files-found: error`).
 
 This gives every commit a ready-to-sideload `.pbw` without anyone needing a local Pebble

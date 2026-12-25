@@ -1,5 +1,6 @@
 #pragma once
 #include <pebble.h>
+#include "gp_layout.h"
 
 // ============================================================================
 //  Game & Pebble  -  a pocketful of classic arcade games for the wrist.
@@ -54,9 +55,8 @@ void gp_panel(GContext *ctx, GRect rect, GColor fill, GColor border);
 void gp_overlay_gameover(GContext *ctx, GRect bounds, const char *title,
                          int score, int best, bool is_record, bool blink_on);
 
-// A thin top status bar drawn in `accent`, with left/right labels in white.
-// Returns the y just below the bar so callers can lay out the play area.
-int gp_hud(GContext *ctx, GRect bounds, const char *left, const char *right, GColor accent);
+// Pass NULL for right when drawing life icons in the reserved space.
+void gp_hud(GContext *ctx, GRect bounds, int score, const char *right, GColor accent);
 
 // --- Common palette ---------------------------------------------------------
 // These degrade gracefully to black/white on the non-colour watches.

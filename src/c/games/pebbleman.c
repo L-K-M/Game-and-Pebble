@@ -124,7 +124,7 @@ static void reset_positions(void) {
 
 static void reset_game(void) {
   GRect b = layer_get_bounds(window_get_root_layer(s_window));
-  int hud = 22;
+  int hud = GP_HUD_H;
   s_tile = (b.size.w) / MC;
   if (s_tile * MR > b.size.h - hud) s_tile = (b.size.h - hud) / MR;
   s_ox = (b.size.w - s_tile * MC) / 2;
@@ -226,7 +226,6 @@ static void check_collisions(void) {
 
 // ---- drawing ----
 static void draw_pac(GContext *ctx, int cx, int cy, int r, int heading, int open) {
-  graphics_context_set_fill_color(ctx, GColorYellow);
   GRect rr = GRect(cx - r, cy - r, 2 * r, 2 * r);
   graphics_fill_radial(ctx, rr, GOvalScaleModeFitCircle, r,
                        DEG_TO_TRIGANGLE(heading + open / 2),
@@ -303,14 +302,16 @@ static void render(Layer *layer, GContext *ctx) {
     GPoint pp = pix(s_pc, s_pr, s_pdx, s_pdy, s_pprog);
     int heading = head_deg(s_pdx ? s_pdx : s_ldx, s_pdy ? s_pdy : s_ldy);
     int open = ((s_anim / 2) % 2) ? 50 : 12;
+    graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorYellow, GColorWhite));
     draw_pac(ctx, pp.x, pp.y, er, heading, open);
   }
 
   // HUD: score + lives
-  char l[16];
-  snprintf(l, sizeof(l), "SCORE %d", s_score);
-  gp_hud(ctx, b, l, NULL, GColorYellow);
-  for (int i = 0; i < s_lives; i++) draw_pac(ctx, b.size.w - 11 - i * 14, 11, 5, 270, 45);
+  gp_hud(ctx, b, s_score, NULL, GColorYellow);
+  graphics_context_set_fill_color(ctx, GColorBlack);
+  int edge = b.size.w - gp_hud_inset(b.size.w);
+  for (int i = 0; i < s_lives; i++)
+    draw_pac(ctx, edge - 5 - i * 14, GP_LIVES_Y, 5, 270, 45);
 
   if (s_ready > 0 && !s_dead) {
     graphics_context_set_text_color(ctx, GColorYellow);

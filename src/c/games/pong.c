@@ -34,7 +34,7 @@ static void reset_game(void) {
   GRect b = layer_get_bounds(window_get_root_layer(s_window));
   s_w = b.size.w; s_h = b.size.h;
   s_pw = s_w / 4;
-  s_py = s_h - 16; s_aiy = 30;
+  s_py = s_h - 16; s_aiy = GP_HUD_H + 8;
   s_px = s_w / 2.0f; s_aix = s_w / 2.0f;
   s_score = 0; s_lives = 3; s_dead = false; s_record = false;
   s_best = gp_highscore_get(GAME_PONG);
@@ -124,10 +124,9 @@ static void render(Layer *layer, GContext *ctx) {
   graphics_context_set_fill_color(ctx, GColorWhite);
   graphics_fill_rect(ctx, GRect((int)s_bx - 3, (int)s_by - 3, 6, 6), 1, GCornersAll);
 
-  char l[16], r[12];
-  snprintf(l, sizeof(l), "SCORE %d", s_score);
+  char r[12];
   snprintf(r, sizeof(r), "x%d", s_lives);
-  gp_hud(ctx, b, l, r, COLOR_FALLBACK(GColorPictonBlue, GColorWhite));
+  gp_hud(ctx, b, s_score, r, COLOR_FALLBACK(GColorPictonBlue, GColorWhite));
 
   if (s_serving && !s_dead) {
     graphics_context_set_text_color(ctx, GColorWhite);

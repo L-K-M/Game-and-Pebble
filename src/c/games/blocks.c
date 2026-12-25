@@ -80,7 +80,7 @@ static void spawn(void) {
 
 static void reset_game(void) {
   GRect b = layer_get_bounds(window_get_root_layer(s_window));
-  int hud = 22;
+  int hud = GP_HUD_H;
   int ph = b.size.h - hud;
   s_cell = ph / ROWS;
   if (s_cell * COLS > b.size.w - 6) s_cell = (b.size.w - 6) / COLS;
@@ -147,10 +147,9 @@ static void render(Layer *layer, GContext *ctx) {
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, b, 0, GCornerNone);
 
-  char l[16], r[12];
-  snprintf(l, sizeof(l), "SCORE %d", s_score);
+  char r[12];
   snprintf(r, sizeof(r), "LV %d", s_level);
-  gp_hud(ctx, b, l, r, COLOR_FALLBACK(GColorMagenta, GColorWhite));
+  gp_hud(ctx, b, s_score, r, COLOR_FALLBACK(GColorMagenta, GColorWhite));
 
   // board well
   GRect well = GRect(s_bx - 2, s_by - 2, COLS * s_cell + 4, ROWS * s_cell + 4);

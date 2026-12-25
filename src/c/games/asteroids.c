@@ -227,13 +227,12 @@ static void render(Layer *layer, GContext *ctx) {
   graphics_context_set_stroke_width(ctx, 1);
 
   // HUD
-  char l[16];
-  snprintf(l, sizeof(l), "SCORE %d", s_score);
-  gp_hud(ctx, b, l, NULL, GColorCyan);
+  gp_hud(ctx, b, s_score, NULL, GColorCyan);
   graphics_context_set_stroke_color(ctx, GColorBlack);
   graphics_context_set_stroke_width(ctx, 2);
+  int edge = b.size.w - gp_hud_inset(b.size.w);
   for (int i = 0; i < s_lives; i++) {
-    int x = b.size.w - 12 - i * 12, y = 11;
+    int x = edge - 6 - i * 12, y = GP_LIVES_Y;
     graphics_draw_line(ctx, GPoint(x, y - 5), GPoint(x - 4, y + 4));
     graphics_draw_line(ctx, GPoint(x, y - 5), GPoint(x + 4, y + 4));
     graphics_draw_line(ctx, GPoint(x - 4, y + 4), GPoint(x + 4, y + 4));

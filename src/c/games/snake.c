@@ -47,7 +47,7 @@ static void place_food(void) {
 
 static void reset_game(void) {
   GRect b = layer_get_bounds(window_get_root_layer(s_window));
-  int hud = 22;
+  int hud = GP_HUD_H;
   int pw = b.size.w, ph = b.size.h - hud;
   s_cols = pw / CELL; if (s_cols > MAX_COLS) s_cols = MAX_COLS;
   s_rows = ph / CELL; if (s_rows > MAX_ROWS) s_rows = MAX_ROWS;
@@ -106,10 +106,9 @@ static void render(Layer *layer, GContext *ctx) {
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, b, 0, GCornerNone);
 
-  char l[16], r[16];
-  snprintf(l, sizeof(l), "SCORE %d", s_score);
+  char r[16];
   snprintf(r, sizeof(r), "BEST %d", s_best);
-  gp_hud(ctx, b, l, r, GColorGreen);
+  gp_hud(ctx, b, s_score, r, GColorGreen);
 
   // playfield frame
   GRect field = GRect(s_ox - 2, s_oy - 2, s_cols * CELL + 4, s_rows * CELL + 4);
@@ -128,8 +127,16 @@ static void render(Layer *layer, GContext *ctx) {
     int idx = (s_head - k + MAX_CELLS) % MAX_CELLS;
     GPoint c = s_body[idx];
     GRect seg = GRect(s_ox + c.x * CELL + 1, s_oy + c.y * CELL + 1, CELL - 2, CELL - 2);
-    graphics_context_set_fill_color(ctx, (k == 0) ? GColorScreaminGreen : GColorGreen);
+    graphics_context_set_fill_color(ctx, COLOR_FALLBACK(k == 0 ? GColorScreaminGreen : GColorGreen,
+                                                        GColorWhite));
     graphics_fill_rect(ctx, seg, 2, GCornersAll);
+#ifdef PBL_BW
+    // A solid head and hollow links stay distinct on a one-bit display.
+    if (k != 0) {
+      graphics_context_set_fill_color(ctx, GColorBlack);
+      graphics_fill_rect(ctx, grect_inset(seg, GEdgeInsets(2)), 0, GCornerNone);
+    }
+#endif
   }
   // eyes on the head
   GPoint h = s_body[s_head];

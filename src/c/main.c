@@ -26,7 +26,6 @@ static int       s_anim   = 0;   // animation frame counter
 static int       s_scroll = 0;   // current scroll offset in px (smoothed)
 
 #define ROW_H        38
-#define BANNER_H     34
 
 // Persist slot for the last-played game (safely below HISCORE_KEY_BASE).
 #define MENU_SEL_KEY 1
@@ -118,7 +117,7 @@ static void draw_banner(GContext *ctx, GRect bounds) {
   graphics_fill_rect(ctx, GRect(0, 0, bounds.size.w, BANNER_H), 0, GCornerNone);
 
   int w = bounds.size.w;
-  int lane_y = BANNER_H - 9;
+  int lane_y = BANNER_LANE;
   int span = w + 40;
   int pac_x = (s_anim * 3) % span - 20;
 
@@ -155,7 +154,7 @@ static void draw_banner(GContext *ctx, GRect bounds) {
   // title text on top of the banner
   graphics_context_set_text_color(ctx, GColorWhite);
   gp_text(ctx, "GAME & PEBBLE", fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-          GRect(0, 1, w, 20), GTextAlignmentCenter);
+          GRect(0, BANNER_TITLE, w, 20), GTextAlignmentCenter);
 }
 
 // ----------------------------------------------------------------------------

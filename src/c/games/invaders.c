@@ -41,7 +41,7 @@ static int march_interval(void) {
 
 static void build_aliens(void) {
   for (int r = 0; r < AROWS; r++) for (int c = 0; c < ACOLS; c++) s_alien[r][c] = true;
-  s_fx = 8; s_fy = 28 + (s_wave - 1) * 6; s_dir = 1; s_frame = 0; s_march_acc = 0;
+  s_fx = 8; s_fy = GP_HUD_H + 6 + (s_wave - 1) * 6; s_dir = 1; s_frame = 0; s_march_acc = 0;
 }
 
 static void reset_game(void) {
@@ -148,7 +148,7 @@ static void step(void) {
   // player bullet
   if (s_bul) {
     s_by -= 7;
-    if (s_by < 22) s_bul = false;
+    if (s_by < GP_HUD_H) s_bul = false;
     else if (shield_hit(s_bx, s_by)) s_bul = false;
     else {
       for (int r = 0; r < AROWS && s_bul; r++) {
@@ -232,11 +232,11 @@ static void render(Layer *layer, GContext *ctx) {
     graphics_fill_rect(ctx, GRect(s_cannon_x - 2, s_cannon_y - 5, 4, 6), 1, GCornersTop);
   }
 
-  char l[16];
-  snprintf(l, sizeof(l), "SCORE %d", s_score);
-  gp_hud(ctx, b, l, NULL, GColorBrightGreen);
+  gp_hud(ctx, b, s_score, NULL, GColorBrightGreen);
+  graphics_context_set_fill_color(ctx, GColorBlack);
+  int edge = b.size.w - gp_hud_inset(b.size.w);
   for (int i = 0; i < s_lives; i++)
-    graphics_fill_rect(ctx, GRect(b.size.w - 14 - i * 13, 8, 10, 5), 1, GCornersAll);
+    graphics_fill_rect(ctx, GRect(edge - 10 - i * 13, GP_LIVES_Y - 3, 10, 5), 1, GCornersAll);
 
   if (s_dead) gp_overlay_gameover(ctx, b, "GAME OVER", s_score, s_best, s_record, s_blink);
 }

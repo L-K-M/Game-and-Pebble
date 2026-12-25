@@ -52,22 +52,41 @@ void gp_panel(GContext *ctx, GRect rect, GColor fill, GColor border) {
   graphics_context_set_stroke_width(ctx, 1);
 }
 
-int gp_hud(GContext *ctx, GRect bounds, const char *left, const char *right, GColor accent) {
-  const int bar_h = 22;
-  GRect bar = GRect(0, 0, bounds.size.w, bar_h);
+void gp_hud(GContext *ctx, GRect bounds, int score, const char *right, GColor accent) {
+  int width = bounds.size.w;
   graphics_context_set_fill_color(ctx, accent);
-  graphics_fill_rect(ctx, bar, 0, GCornerNone);
-
+  graphics_fill_rect(ctx, GRect(0, 0, width, GP_HUD_H), 0, GCornerNone);
   graphics_context_set_text_color(ctx, GColorBlack);
-  GFont f = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
-  if (left) {
-    gp_text(ctx, left, f, GRect(6, 1, bounds.size.w / 2, bar_h - 2), GTextAlignmentLeft);
-  }
+  GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
+  int inset = gp_hud_inset(width);
+  int height = GP_HUD_H - GP_HUD_TEXT_Y - 1;
+  int left_width = width / 2;
+#ifdef PBL_ROUND
+  // A long score must never run into the three life icons or the second label.
+  int span = width - 2 * inset;
+  int reserved = GP_LIVES_WIDTH;
+  GRect measure = GRect(0, 0, width, height);
   if (right) {
-    gp_text(ctx, right, f, GRect(bounds.size.w / 2 - 6, 1, bounds.size.w / 2, bar_h - 2),
-            GTextAlignmentRight);
+    reserved = graphics_text_layout_get_content_size(right, font, measure,
+                  GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft).w;
   }
-  return bar_h;
+  left_width = span - reserved - 4;
+  if (left_width < span / 3) left_width = span / 3;
+#endif
+  char label[20];
+  snprintf(label, sizeof(label), "SCORE %d", score);
+#ifdef PBL_ROUND
+  if (graphics_text_layout_get_content_size(label, font, measure,
+        GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft).w > left_width) {
+    snprintf(label, sizeof(label), "%d", score);
+  }
+#endif
+  gp_text(ctx, label, font, GRect(inset, GP_HUD_TEXT_Y, left_width, height), GTextAlignmentLeft);
+  if (right) {
+    int right_width = PBL_IF_ROUND_ELSE(span - left_width - 4, width / 2);
+    gp_text(ctx, right, font,
+            GRect(width - inset - right_width, GP_HUD_TEXT_Y, right_width, height), GTextAlignmentRight);
+  }
 }
 
 void gp_overlay_gameover(GContext *ctx, GRect bounds, const char *title,

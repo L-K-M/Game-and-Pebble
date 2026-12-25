@@ -29,6 +29,9 @@ jobs:
       - name: Sanity-check the maze
         run: python3 tools/verify_maze.py
 
+      - name: Check HUD, banner and Catch layout
+        run: sh tools/check_layout.sh
+
       - name: Install pebble-tool
         run: |
           python3 -m venv "$HOME/pebble-venv"

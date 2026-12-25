@@ -52,7 +52,7 @@ static void reset_frog(void) { s_fcol = COLS / 2; s_frow = s_rows - 1; }
 
 static void reset_game(void) {
   GRect b = layer_get_bounds(window_get_root_layer(s_window));
-  int hud = 22;
+  int hud = GP_HUD_H;
   s_cell = b.size.w / COLS;
   s_rows = (b.size.h - hud) / s_cell;
   if (s_rows > MAXROWS) s_rows = MAXROWS;
@@ -141,10 +141,9 @@ static void render(Layer *layer, GContext *ctx) {
     graphics_fill_circle(ctx, GPoint(fx + rr / 2, fy - rr / 2), 1);
   }
 
-  char l[16], r[12];
-  snprintf(l, sizeof(l), "SCORE %d", s_score);
+  char r[12];
   snprintf(r, sizeof(r), "x%d", s_lives);
-  gp_hud(ctx, b, l, r, COLOR_FALLBACK(GColorKellyGreen, GColorWhite));
+  gp_hud(ctx, b, s_score, r, COLOR_FALLBACK(GColorKellyGreen, GColorWhite));
 
   if (s_dead) gp_overlay_gameover(ctx, b, "GAME OVER", s_score, s_best, s_record, s_blink);
 }
