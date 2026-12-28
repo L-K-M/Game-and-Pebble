@@ -1,67 +1,45 @@
 #!/usr/bin/env python3
-"""Validate the Pebble-Man maze: rectangular, symmetric-ish, and fully
-connected so every pellet is reachable from Pac-Man's start. Run before
-embedding the maze in C."""
+"""Check connectivity and relative steering on the actual Pebble-Man board."""
 from collections import deque
+from pathlib import Path
+import re
 
-# 15 cols x 17 rows. Legend:
-#   # wall   . dot   o power pellet   space = open (no dot)
-#   P pac start   - ghost-house door   G ghost start
-MAZE = [
-    "###############",
-    "#o....#.#....o#",
-    "#.###.#.#.###.#",
-    "#.............#",
-    "#.###.###.###.#",
-    "#...#...#...#.#",
-    "###.###.###.#.#",
-    "#.....# #.....#",
-    "#.###.#-#.###.#",
-    "#.#...G G...#.#",
-    "#.#.#.###.#.#.#",
-    "#...#..P..#...#",
-    "#.#########.#.#",
-    "#.#.......#.#.#",
-    "#o..#.###.#..o#",
-    "#####.....#####",
-    "###############",
-]
+
+def read_maze():
+    source = Path(__file__).resolve().parents[1] / "src/c/games/pebbleman.c"
+    text = source.read_text(encoding="utf-8")
+    rows = int(re.search(r"#define MR (\d+)", text)[1])
+    cols = int(re.search(r"#define MC (\d+)", text)[1])
+    board = text.split("MAZE[MR] = {", 1)[1].split("};", 1)[0]
+    maze = re.findall(r'"([#.oPG -]+)"', board)
+    if len(maze) != rows or any(len(row) != cols for row in maze):
+        raise ValueError(f"Expected a {cols} by {rows} maze")
+    return maze
+
 
 def check(maze):
-    h = len(maze); w = len(maze[0])
-    print(f"size {w}x{h}")
+    cells = {(r, c) for r, row in enumerate(maze)
+             for c, ch in enumerate(row) if ch != "#"}
+    (start,) = [(r, c) for r, c in cells if maze[r][c] == "P"]
+    seen = {start}
+    queue = deque([start])
     ok = True
-    for i, row in enumerate(maze):
-        if len(row) != w:
-            print(f"  ROW {i} len {len(row)} != {w}: {row!r}"); ok = False
-    # find start
-    start = None
-    for r in range(h):
-        for c in range(w):
-            if maze[r][c] == 'P':
-                start = (r, c)
-    if not start:
-        print("  no P start!"); return False
-    walkable = set(".oPG- ")
-    # flood fill
-    seen = set([start]); q = deque([start])
-    while q:
-        r, c = q.popleft()
-        for dr, dc in ((1,0),(-1,0),(0,1),(0,-1)):
-            nr, nc = r+dr, c+dc
-            if 0 <= nr < h and 0 <= nc < w and (nr,nc) not in seen and maze[nr][nc] in walkable:
-                seen.add((nr,nc)); q.append((nr,nc))
-    # every dot / power / ghost reachable?
-    dots = power = unreached = 0
-    for r in range(h):
-        for c in range(w):
-            ch = maze[r][c]
-            if ch == '.': dots += 1
-            if ch == 'o': power += 1
-            if ch in ".oG-" and (r,c) not in seen:
-                unreached += 1
-                print(f"  UNREACHED {ch} at {r},{c}")
-    print(f"  dots={dots} power={power} unreached={unreached}")
-    return ok and unreached == 0
+    while queue:
+        r, c = queue.popleft()
+        exits = {(r+1, c), (r-1, c), (r, c+1), (r, c-1)} & cells
+        # Both buttons turn 90 degrees. A stopped player cannot reverse.
+        if len(exits) < 2:
+            print(f"Dead end at row {r}, column {c}")
+            ok = False
+        queue.extend(exits - seen)
+        seen.update(exits)
+    if cells - seen:
+        print(f"Unreachable cells: {sorted(cells - seen)}")
+        ok = False
+    return ok
 
-print("OK" if check(MAZE) else "FAILED")
+
+if __name__ == "__main__":
+    if not check(read_maze()):
+        raise SystemExit(1)
+    print("All open cells are reachable and have at least two exits.")

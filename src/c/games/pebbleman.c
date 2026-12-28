@@ -16,10 +16,10 @@
 #define TICK_MS      40
 #define FRIGHT_TICKS 150
 
-// 15x15... no, 15 wide x 17 tall. Verified fully-connected (tools/verify_maze.py)
+// tools/verify_maze.py checks connectivity and forbids dead ends.
 static const char *MAZE[MR] = {
   "###############",
-  "#o....#.#....o#",
+  "#o.... .#....o#",
   "#.###.#.#.###.#",
   "#.............#",
   "#.###.###.###.#",

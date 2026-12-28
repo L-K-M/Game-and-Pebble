@@ -91,8 +91,8 @@ src/c/
 ```
 
 Each game owns its own `Window` and exposes a single `*_push()` entry point.
-The maze is generated/validated with `tools/verify_maze.py` (flood‑fill
-connectivity check) and the launcher icon with `tools/make_icon.py`.
+Run `tools/verify_maze.py` to check the maze in the game for unreachable
+cells and dead ends. Generate the launcher icon with `tools/make_icon.py`.
 
 ## Credits
 
