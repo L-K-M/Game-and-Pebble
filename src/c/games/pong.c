@@ -1,4 +1,4 @@
-#include "../gp.h"
+#include "../gp_court.h"
 #include "../gp_paddle.h"
 
 // ============================================================================
@@ -108,21 +108,26 @@ static void render(Layer *layer, GContext *ctx) {
   GRect b = layer_get_bounds(layer);
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, b, 0, GCornerNone);
+  gp_court_walls(ctx, b.size);
 
   // centre net
   graphics_context_set_fill_color(ctx, GColorDarkGray);
   for (int x = 4; x < b.size.w; x += 12)
-    graphics_fill_rect(ctx, GRect(x, b.size.h / 2 - 1, 6, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, gp_court_rect(b.size,
+        GRect(x, b.size.h / 2 - 1, 6, 2)), 0, GCornerNone);
 
   // paddles
   graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_fill_rect(ctx, GRect((int)(s_px - s_pw / 2.0f), s_py, s_pw, 5), 2, GCornersAll);
+  graphics_fill_rect(ctx, gp_court_rect(b.size,
+      GRect((int)(s_px - s_pw / 2.0f), s_py, s_pw, 5)), 2, GCornersAll);
   graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorPictonBlue, GColorWhite));
-  graphics_fill_rect(ctx, GRect((int)(s_aix - s_pw / 2.0f), s_aiy, s_pw, 5), 2, GCornersAll);
+  graphics_fill_rect(ctx, gp_court_rect(b.size,
+      GRect((int)(s_aix - s_pw / 2.0f), s_aiy, s_pw, 5)), 2, GCornersAll);
 
   // ball
   graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_fill_rect(ctx, GRect((int)s_bx - 3, (int)s_by - 3, 6, 6), 1, GCornersAll);
+  graphics_fill_rect(ctx, gp_court_rect(b.size,
+      GRect((int)s_bx - 3, (int)s_by - 3, 6, 6)), 1, GCornersAll);
 
   char r[12];
   snprintf(r, sizeof(r), "x%d", s_lives);
@@ -131,7 +136,7 @@ static void render(Layer *layer, GContext *ctx) {
   if (s_serving && !s_dead) {
     graphics_context_set_text_color(ctx, GColorWhite);
     gp_text(ctx, "SELECT to serve", fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
-            GRect(0, b.size.h / 2 + 8, b.size.w, 24), GTextAlignmentCenter);
+            GRect(0, gp_court_y(b.size.h, b.size.h / 2) + 8, b.size.w, 24), GTextAlignmentCenter);
   }
   if (s_dead) gp_overlay_gameover(ctx, b, "GAME OVER", s_score, s_best, s_record, s_blink);
 }

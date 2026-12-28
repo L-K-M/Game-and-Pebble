@@ -36,3 +36,28 @@ static inline int gp_lane_width(int width, int catch_y) {
   int inset = gp_edge_inset(width, catch_y + 12);
   return (width - 10 - 2 * inset) / CATCH_LANES;
 }
+
+// Keep the physics in screen coordinates. For drawing on a round screen,
+// fit the court inside a square of side 0.70 * diameter (below 1/sqrt(2)).
+// Leave the top edge below the HUD even on the smaller watch.
+static inline int gp_court_x(int width, int x) {
+#ifdef PBL_ROUND
+  int inset = (width * 15 + 99) / 100;
+  return inset + (x * (width - 2 * inset) + width / 2) / width;
+#else
+  (void)width;
+  return x;
+#endif
+}
+
+static inline int gp_court_y(int height, int y) {
+#ifdef PBL_ROUND
+  int inset = (height * 15 + 99) / 100;
+  int top = inset > GP_HUD_H ? inset : GP_HUD_H;
+  int span = height - GP_HUD_H;
+  return top + ((y - GP_HUD_H) * (height - inset - top) + span / 2) / span;
+#else
+  (void)height;
+  return y;
+#endif
+}

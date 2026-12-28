@@ -1,4 +1,4 @@
-// Host regression test for the HUD, menu title and Catch on all target watches.
+// Host regression test for the HUD, menu title, paddle games and Catch on all target watches.
 #include <assert.h>
 #include <stdio.h>
 
@@ -29,6 +29,18 @@ static void check_screen(int w, int h) {
   check_box(w, h, w - inset - GP_LIVES_WIDTH, GP_LIVES_Y - 6, GP_LIVES_WIDTH, 12);
   assert(BANNER_TITLE + 18 <= BANNER_H);
   check_box(w, h, w / 2 - 55, BANNER_TITLE, 110, 18);
+
+  // All the bricks, paddles and side walls must stay on the glass, even
+  // when the player is hard against one wall at the bottom of the screen.
+  int left = gp_court_x(w, 0), right = gp_court_x(w, w);
+  int top = gp_court_y(h, GP_HUD_H), bottom = gp_court_y(h, h);
+  check_box(w, h, left, top, right - left, bottom - top);
+  assert(top >= GP_HUD_H && right - left >= w * 2 / 3);
+  assert(gp_court_x(w, w / 2) == w / 2);
+  assert(gp_court_y(h, h - 7) - gp_court_y(h, h - 12) >= 3);
+#ifndef PBL_ROUND
+  assert(left == 0 && right == w && top == GP_HUD_H && bottom == h);
+#endif
 
   int header = 11 + gp_edge_inset(w, CATCH_LCD_TOP + 2);
   assert(w - 2 * header >= 84);
