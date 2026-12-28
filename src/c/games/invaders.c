@@ -175,6 +175,7 @@ static void step(void) {
     if (s_inv <= 0 && s_bomb[i].y >= s_cannon_y - 4 &&
         s_bomb[i].x >= s_cannon_x - 10 && s_bomb[i].x <= s_cannon_x + 10) {
       s_bomb[i].active = false; lose_life();
+      if (s_dead) return;  // Another bomb or march could submit the same record twice.
     }
   }
 
