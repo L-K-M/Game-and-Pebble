@@ -198,6 +198,8 @@ static void move_paddle(int dir) {
   float half = s_paddle_w / 2.0f;
   if (s_paddle_x < s_fx + half)         s_paddle_x = s_fx + half;
   if (s_paddle_x > s_fx + s_fw - half)  s_paddle_x = s_fx + s_fw - half;
+  // SELECT can launch the ball before the next tick.
+  if (!s_launched) s_bx = s_paddle_x;
 }
 static void up_click(ClickRecognizerRef r, void *c)   { move_paddle(-1); }
 static void down_click(ClickRecognizerRef r, void *c) { move_paddle(+1); }
