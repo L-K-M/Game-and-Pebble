@@ -4,7 +4,7 @@
 //  SNAKE  -  steer the worm, eat apples, don't bite yourself.
 //
 //  Controls (relative steering - the only three legal moves at any moment):
-//    UP   = turn left      DOWN = turn right      SELECT = restart when dead
+//    UP   = turn left      DOWN = turn right      SELECT = restart after a round
 //  A snake can only ever go straight/left/right, so two buttons cover it all.
 // ============================================================================
 
@@ -26,22 +26,29 @@ static GPoint s_food;
 static int    s_cols, s_rows;
 static int    s_ox, s_oy;          // grid pixel origin
 static int    s_score, s_best, s_speed;
-static bool   s_dead, s_record, s_blink;
+static bool   s_finished, s_record, s_blink;
 
-static bool cell_is_snake(int x, int y) {
-  for (int k = 0; k < s_len; k++) {
-    int idx = (s_head - k + MAX_CELLS) % MAX_CELLS;
-    if (s_body[idx].x == x && s_body[idx].y == y) return true;
-  }
-  return false;
+static bool board_full(void) {
+  return s_len == s_cols * s_rows;
 }
 
 static void place_food(void) {
-  if (s_len >= s_cols * s_rows) return;   // board full (a win!)
-  for (int tries = 0; tries < 500; tries++) {
-    int x = rand() % s_cols;
-    int y = rand() % s_rows;
-    if (!cell_is_snake(x, y)) { s_food = GPoint(x, y); return; }
+  // Choose among the free cells directly. Even a long run of unlucky
+  // random draws must leave the last apple reachable.
+  uint32_t occupied[MAX_ROWS] = {0};  // MAX_COLS fits in one word
+  for (int k = 0; k < s_len; k++) {
+    GPoint cell = s_body[(s_head - k + MAX_CELLS) % MAX_CELLS];
+    occupied[cell.y] |= 1u << cell.x;
+  }
+  int target = rand() % (s_cols * s_rows - s_len);
+  for (int y = 0; y < s_rows; y++) {
+    for (int x = 0; x < s_cols; x++) {
+      if (occupied[y] & (1u << x)) continue;
+      if (target-- == 0) {
+        s_food = GPoint(x, y);
+        return;
+      }
+    }
   }
 }
 
@@ -62,7 +69,7 @@ static void reset_game(void) {
   }
   s_dx = 1; s_dy = 0; s_ndx = 1; s_ndy = 0;
   s_score = 0; s_speed = 150;
-  s_dead = false; s_record = false;
+  s_finished = false; s_record = false;
   s_best = gp_highscore_get(GAME_SNAKE);
   place_food();
 }
@@ -72,20 +79,20 @@ static void step(void) {
   GPoint head = s_body[s_head];
   int nx = head.x + s_dx, ny = head.y + s_dy;
 
-  if (nx < 0 || nx >= s_cols || ny < 0 || ny >= s_rows) { s_dead = true; }
-  bool grow = (!s_dead && nx == s_food.x && ny == s_food.y);
+  if (nx < 0 || nx >= s_cols || ny < 0 || ny >= s_rows) { s_finished = true; }
+  bool grow = (!s_finished && nx == s_food.x && ny == s_food.y);
 
-  if (!s_dead) {
+  if (!s_finished) {
     for (int k = 0; k < s_len; k++) {
       int idx = (s_head - k + MAX_CELLS) % MAX_CELLS;
       if (s_body[idx].x == nx && s_body[idx].y == ny) {
         if (k == s_len - 1 && !grow) continue;     // tail will move out of the way
-        s_dead = true; break;
+        s_finished = true; break;
       }
     }
   }
 
-  if (s_dead) {
+  if (s_finished) {
     s_record = gp_highscore_submit(GAME_SNAKE, s_score);
     vibes_short_pulse();
     return;
@@ -97,7 +104,12 @@ static void step(void) {
     if (s_len < MAX_CELLS) s_len++;
     s_score++;
     if (s_speed > 70) s_speed -= 4;
-    place_food();
+    if (board_full()) {
+      s_finished = true;
+      s_record = gp_highscore_submit(GAME_SNAKE, s_score);
+    } else {
+      place_food();
+    }
   }
 }
 
@@ -115,12 +127,13 @@ static void render(Layer *layer, GContext *ctx) {
   graphics_context_set_stroke_color(ctx, GColorDarkGray);
   graphics_draw_rect(ctx, field);
 
-  // food (an apple)
-  GPoint fc = GPoint(s_ox + s_food.x * CELL + CELL / 2, s_oy + s_food.y * CELL + CELL / 2);
-  graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorRed, GColorWhite));
-  graphics_fill_circle(ctx, fc, CELL / 2 - 1);
-  graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorIslamicGreen, GColorWhite));
-  graphics_fill_rect(ctx, GRect(fc.x - 1, fc.y - CELL / 2 - 1, 2, 3), 0, GCornerNone);
+  if (!board_full()) {
+    GPoint fc = GPoint(s_ox + s_food.x * CELL + CELL / 2, s_oy + s_food.y * CELL + CELL / 2);
+    graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorRed, GColorWhite));
+    graphics_fill_circle(ctx, fc, CELL / 2 - 1);
+    graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorIslamicGreen, GColorWhite));
+    graphics_fill_rect(ctx, GRect(fc.x - 1, fc.y - CELL / 2 - 1, 2, 3), 0, GCornerNone);
+  }
 
   // snake
   for (int k = 0; k < s_len; k++) {
@@ -145,8 +158,9 @@ static void render(Layer *layer, GContext *ctx) {
   graphics_fill_circle(ctx, GPoint(hx + CELL / 2 + s_dx * 2 - 2, hy + CELL / 2 + s_dy * 2 - 1), 1);
   graphics_fill_circle(ctx, GPoint(hx + CELL / 2 + s_dx * 2 + 2, hy + CELL / 2 + s_dy * 2 + 1), 1);
 
-  if (s_dead) {
-    gp_overlay_gameover(ctx, b, "GAME OVER", s_score, s_best, s_record, s_blink);
+  if (s_finished) {
+    gp_overlay_gameover(ctx, b, board_full() ? "YOU WIN" : "GAME OVER",
+                        s_score, s_best, s_record, s_blink);
   }
 }
 
@@ -155,7 +169,7 @@ static void tick(void *data) {
     s_timer = app_timer_register(200, tick, NULL);
     return;
   }
-  if (s_dead) {
+  if (s_finished) {
     s_blink = !s_blink;
     layer_mark_dirty(window_get_root_layer(s_window));
     s_timer = app_timer_register(400, tick, NULL);
@@ -167,15 +181,15 @@ static void tick(void *data) {
 }
 
 static void turn_left(ClickRecognizerRef r, void *c) {   // CCW (screen y-down)
-  if (s_dead) return;
+  if (s_finished) return;
   s_ndx = s_dy; s_ndy = -s_dx;
 }
 static void turn_right(ClickRecognizerRef r, void *c) {   // CW
-  if (s_dead) return;
+  if (s_finished) return;
   s_ndx = -s_dy; s_ndy = s_dx;
 }
 static void select_click(ClickRecognizerRef r, void *c) {
-  if (s_dead) {
+  if (s_finished) {
     reset_game();
     if (s_timer) app_timer_cancel(s_timer);
     s_timer = app_timer_register(s_speed, tick, NULL);
