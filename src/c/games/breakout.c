@@ -1,4 +1,4 @@
-#include "../gp.h"
+#include "../gp_court.h"
 #include "../gp_paddle.h"
 
 // ============================================================================
@@ -145,6 +145,7 @@ static void render(Layer *layer, GContext *ctx) {
   GRect b = layer_get_bounds(layer);
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, b, 0, GCornerNone);
+  gp_court_walls(ctx, b.size);
 
   char r[20];
   snprintf(r, sizeof(r), "BALLS %d", s_lives);
@@ -156,23 +157,25 @@ static void render(Layer *layer, GContext *ctx) {
       if (!s_brick[row][c]) continue;
       GRect br = GRect(s_fx + c * s_bw + 1, s_btop + row * s_bh + 1, s_bw - 2, s_bh - 2);
       graphics_context_set_fill_color(ctx, row_color(row));
-      graphics_fill_rect(ctx, br, 1, GCornersAll);
+      graphics_fill_rect(ctx, gp_court_rect(b.size, br), 1, GCornersAll);
     }
   }
 
   // paddle
   graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_fill_rect(ctx, GRect((int)(s_paddle_x - s_paddle_w / 2.0f), s_paddle_y, s_paddle_w, 5),
-                     2, GCornersAll);
+  graphics_fill_rect(ctx, gp_court_rect(b.size,
+      GRect((int)(s_paddle_x - s_paddle_w / 2.0f), s_paddle_y, s_paddle_w, 5)), 2, GCornersAll);
 
   // ball
   graphics_context_set_fill_color(ctx, GColorWhite);
-  graphics_fill_circle(ctx, GPoint((int)s_bx, (int)s_by), (int)BALL_R);
+  graphics_fill_circle(ctx, GPoint(gp_court_x(b.size.w, (int)s_bx),
+                                   gp_court_y(b.size.h, (int)s_by)),
+                       gp_court_x(b.size.w, (int)BALL_R) - gp_court_x(b.size.w, 0));
 
   if (!s_launched && !s_dead) {
     graphics_context_set_text_color(ctx, GColorLightGray);
     gp_text(ctx, "SELECT to launch", fonts_get_system_font(FONT_KEY_GOTHIC_14),
-            GRect(0, s_paddle_y - 26, b.size.w, 18), GTextAlignmentCenter);
+            GRect(0, gp_court_y(b.size.h, s_paddle_y) - 26, b.size.w, 18), GTextAlignmentCenter);
   }
   if (s_dead) gp_overlay_gameover(ctx, b, "GAME OVER", s_score, s_best, s_record, s_blink);
 }
