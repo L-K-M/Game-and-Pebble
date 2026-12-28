@@ -1,4 +1,5 @@
 #include "../gp.h"
+#include "../gp_paddle.h"
 
 // ============================================================================
 //  BREAKOUT  -  bounce the ball, clear every brick, don't drop it.
@@ -96,6 +97,7 @@ static void step(void) {
     return;
   }
 
+  float from_x = s_bx;
   s_bx += s_vx;
   s_by += s_vy;
 
@@ -122,9 +124,8 @@ static void step(void) {
   }
 
   // paddle
-  if (s_vy > 0 && s_by + BALL_R >= s_paddle_y && s_by + BALL_R <= s_paddle_y + 8 &&
-      s_bx >= s_paddle_x - s_paddle_w / 2.0f - BALL_R &&
-      s_bx <= s_paddle_x + s_paddle_w / 2.0f + BALL_R) {
+  if (gp_paddle_hit(from_x, &s_bx, s_by + BALL_R - s_paddle_y, s_vy,
+                    s_paddle_x, s_paddle_w / 2.0f + BALL_R)) {
     s_by = s_paddle_y - BALL_R;
     float hit = (s_bx - s_paddle_x) / (s_paddle_w / 2.0f);   // -1..1
     if (hit < -1) hit = -1;
