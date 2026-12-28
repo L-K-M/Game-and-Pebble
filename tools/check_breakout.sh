@@ -13,6 +13,8 @@ case $(uname -s) in
   Darwin) strip=-Wl,-dead_strip ;;
   *) strip=-Wl,--gc-sections ;;
 esac
-"${CC:-cc}" -std=c11 -O2 -ffunction-sections -DPBL_PLATFORM_BASALT -DPBL_COLOR -DPBL_RECT \
-  -I"$work" -isystem "$headers" "$strip" check_breakout.c -o "$work/check"
-"$work/check"
+for game in breakout pong; do
+  "${CC:-cc}" -std=c11 -O2 -ffunction-sections -DPBL_PLATFORM_BASALT -DPBL_COLOR -DPBL_RECT \
+    -I"$work" -isystem "$headers" "$strip" "check_$game.c" -o "$work/check"
+  "$work/check"
+done

@@ -1,4 +1,5 @@
 #include "../gp.h"
+#include "../gp_paddle.h"
 
 // ============================================================================
 //  PONG  -  rally against the CPU. You're the bottom paddle; miss three and
@@ -73,19 +74,18 @@ static void step(void) {
     if (s_serve_delay > 0) { s_serve_delay--; return; }
     s_serving = false;
   }
+  float from_x = s_bx;
   s_bx += s_vx; s_by += s_vy;
 
   if (s_bx - 4 < 0)        { s_bx = 4;        s_vx = -s_vx; }
   if (s_bx + 4 > s_w)      { s_bx = s_w - 4;  s_vx = -s_vx; }
 
   // player paddle (bottom)
-  if (s_vy > 0 && s_by + 4 >= s_py && s_by + 4 <= s_py + 8 &&
-      s_bx >= s_px - s_pw / 2.0f && s_bx <= s_px + s_pw / 2.0f) {
+  if (gp_paddle_hit(from_x, &s_bx, s_by + 4 - s_py, s_vy, s_px, s_pw / 2.0f)) {
     s_by = s_py - 4; bounce_paddle(s_px, -1);
   }
   // cpu paddle (top)
-  if (s_vy < 0 && s_by - 4 <= s_aiy + 5 && s_by - 4 >= s_aiy - 3 &&
-      s_bx >= s_aix - s_pw / 2.0f && s_bx <= s_aix + s_pw / 2.0f) {
+  if (gp_paddle_hit(from_x, &s_bx, s_aiy + 5 - (s_by - 4), -s_vy, s_aix, s_pw / 2.0f)) {
     s_by = s_aiy + 5 + 4; bounce_paddle(s_aix, 1);
   }
 

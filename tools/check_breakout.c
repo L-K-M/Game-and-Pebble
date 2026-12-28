@@ -47,5 +47,21 @@ int main(void) {
       assert(s_bx == (dir < 0 ? half : widths[i] - half));
     }
   }
+  // A level 27 descent passes the entire eight-pixel contact band.
+  s_level = 27;
+  s_paddle_x = s_fw / 2.0f;
+  s_bx = s_paddle_x;
+  s_by = s_paddle_y - BALL_R - 0.5f;
+  s_launched = true;
+  s_vx = 0;
+  s_vy = ball_speed();
+  step();
+  assert(s_vy < 0 && s_by == s_paddle_y - BALL_R);
+
+  // A ball already behind the paddle cannot be rescued.
+  s_by = s_paddle_y + 6;
+  s_vy = 1;
+  step();
+  assert(s_vy > 0);
   return 0;
 }
