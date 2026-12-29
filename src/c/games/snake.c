@@ -24,7 +24,7 @@ static int    s_dx, s_dy;          // committed direction
 static int    s_ndx, s_ndy;        // queued direction for next step
 static GPoint s_food;
 static int    s_cols, s_rows;
-static int    s_ox, s_oy;          // grid pixel origin
+static GPGrid s_grid;
 static int    s_score, s_best, s_speed;
 static bool   s_finished, s_record, s_blink;
 
@@ -58,8 +58,7 @@ static void reset_game(void) {
   int pw = b.size.w, ph = b.size.h - hud;
   s_cols = pw / CELL; if (s_cols > MAX_COLS) s_cols = MAX_COLS;
   s_rows = ph / CELL; if (s_rows > MAX_ROWS) s_rows = MAX_ROWS;
-  s_ox = (b.size.w - s_cols * CELL) / 2;
-  s_oy = hud + (ph - s_rows * CELL) / 2;
+  s_grid = gp_grid(b.size.w, b.size.h, s_cols, s_rows, CELL, 2);
 
   s_len = START_LEN;
   s_head = s_len - 1;
@@ -122,24 +121,25 @@ static void render(Layer *layer, GContext *ctx) {
   snprintf(r, sizeof(r), "BEST %d", s_best);
   gp_hud(ctx, b, s_score, r, GColorGreen);
 
+  int cell = s_grid.cell;
   // playfield frame
-  GRect field = GRect(s_ox - 2, s_oy - 2, s_cols * CELL + 4, s_rows * CELL + 4);
+  GRect field = GRect(s_grid.x - 2, s_grid.y - 2, s_cols * cell + 4, s_rows * cell + 4);
   graphics_context_set_stroke_color(ctx, GColorDarkGray);
   graphics_draw_rect(ctx, field);
 
   if (!board_full()) {
-    GPoint fc = GPoint(s_ox + s_food.x * CELL + CELL / 2, s_oy + s_food.y * CELL + CELL / 2);
+    GPoint fc = GPoint(s_grid.x + s_food.x * cell + cell / 2, s_grid.y + s_food.y * cell + cell / 2);
     graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorRed, GColorWhite));
-    graphics_fill_circle(ctx, fc, CELL / 2 - 1);
+    graphics_fill_circle(ctx, fc, cell / 2 - 1);
     graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorIslamicGreen, GColorWhite));
-    graphics_fill_rect(ctx, GRect(fc.x - 1, fc.y - CELL / 2 - 1, 2, 3), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(fc.x - 1, fc.y - cell / 2 - 1, 2, 3), 0, GCornerNone);
   }
 
   // snake
   for (int k = 0; k < s_len; k++) {
     int idx = (s_head - k + MAX_CELLS) % MAX_CELLS;
     GPoint c = s_body[idx];
-    GRect seg = GRect(s_ox + c.x * CELL + 1, s_oy + c.y * CELL + 1, CELL - 2, CELL - 2);
+    GRect seg = GRect(s_grid.x + c.x * cell + 1, s_grid.y + c.y * cell + 1, cell - 2, cell - 2);
     graphics_context_set_fill_color(ctx, COLOR_FALLBACK(k == 0 ? GColorScreaminGreen : GColorGreen,
                                                         GColorWhite));
     graphics_fill_rect(ctx, seg, 2, GCornersAll);
@@ -153,10 +153,11 @@ static void render(Layer *layer, GContext *ctx) {
   }
   // eyes on the head
   GPoint h = s_body[s_head];
-  int hx = s_ox + h.x * CELL, hy = s_oy + h.y * CELL;
+  int hx = s_grid.x + h.x * cell, hy = s_grid.y + h.y * cell;
+  int eye = cell >= 10 ? 2 : 1;
   graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_circle(ctx, GPoint(hx + CELL / 2 + s_dx * 2 - 2, hy + CELL / 2 + s_dy * 2 - 1), 1);
-  graphics_fill_circle(ctx, GPoint(hx + CELL / 2 + s_dx * 2 + 2, hy + CELL / 2 + s_dy * 2 + 1), 1);
+  graphics_fill_circle(ctx, GPoint(hx + cell / 2 + s_dx * eye - eye, hy + cell / 2 + s_dy * eye - 1), 1);
+  graphics_fill_circle(ctx, GPoint(hx + cell / 2 + s_dx * eye + eye, hy + cell / 2 + s_dy * eye + 1), 1);
 
   if (s_finished) {
     gp_overlay_gameover(ctx, b, board_full() ? "YOU WIN" : "GAME OVER",

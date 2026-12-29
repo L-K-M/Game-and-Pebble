@@ -15,7 +15,8 @@
 static Window   *s_window;
 static AppTimer *s_timer;
 
-static int   s_rows, s_cell, s_ox, s_oy;
+static int   s_rows, s_cell;
+static GPGrid s_grid;
 static float s_offset[MAXROWS], s_speed[MAXROWS];   // per-lane scroll + velocity
 static int   s_fcol, s_frow;
 static int   s_score, s_best, s_lives, s_level;
@@ -57,8 +58,7 @@ static void reset_game(void) {
   s_rows = (b.size.h - hud) / s_cell;
   if (s_rows > MAXROWS) s_rows = MAXROWS;
   if (s_rows < 6) s_rows = 6;
-  s_ox = (b.size.w - s_cell * COLS) / 2;
-  s_oy = hud + (b.size.h - hud - s_cell * s_rows) / 2;
+  s_grid = gp_grid(b.size.w, b.size.h, COLS, s_rows, s_cell, 0);
   s_cargap = s_cell * 3;
   s_carw = (s_cell * 3) / 2;
   s_score = 0; s_lives = 3; s_level = 1;
@@ -101,36 +101,54 @@ static void step(void) {
   check_squish();
 }
 
+// Map a car edge to the first pixel at or past it. Align the midpoint
+// of each logical cell with the frog's center even for odd draw sizes.
+static int car_edge(float x) {
+  if (x <= 0) return 0;
+  if (x >= COLS * s_cell) return COLS * s_grid.cell;
+  float screen = x * s_grid.cell / s_cell;
+  if (s_grid.cell % 2) screen -= 0.5f;
+  return -(int)__builtin_floorf(-screen);
+}
+
 static void render(Layer *layer, GContext *ctx) {
   GRect b = layer_get_bounds(layer);
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, b, 0, GCornerNone);
 
-  int gw = COLS * s_cell;
+  int cell = s_grid.cell;
+  int gw = COLS * cell;
   for (int r = 0; r < s_rows; r++) {
-    int y = s_oy + r * s_cell;
+    int y = s_grid.y + r * cell;
     bool traffic = is_traffic(r);
     graphics_context_set_fill_color(ctx, traffic ? GColorDarkGray :
                                     (r == 0 ? COLOR_FALLBACK(GColorDarkGreen, GColorBlack)
                                             : COLOR_FALLBACK(GColorJaegerGreen, GColorBlack)));
-    graphics_fill_rect(ctx, GRect(s_ox, y, gw, s_cell), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(s_grid.x, y, gw, cell), 0, GCornerNone);
     if (traffic) {
       graphics_context_set_fill_color(ctx, car_color(r));
-      for (float x = s_offset[r] - s_cargap; x < gw; x += s_cargap) {
-        graphics_fill_rect(ctx, GRect(s_ox + (int)x, y + 2, s_carw, s_cell - 4), 2, GCornersAll);
+      // Keep traffic and hit detection in the original lane coordinates.
+      for (float x = s_offset[r] - s_cargap; x < COLS * s_cell; x += s_cargap) {
+        int left = (int)x, right = left + s_carw;
+        if (cell != s_cell) {
+          left = car_edge(x);
+          right = car_edge(x + s_carw);
+        }
+        if (right > left)
+          graphics_fill_rect(ctx, GRect(s_grid.x + left, y + 2, right - left, cell - 4), 2, GCornersAll);
       }
     }
   }
   // goal markers on the top row
   graphics_context_set_fill_color(ctx, GColorBrightGreen);
   for (int c = 1; c < COLS; c += 2)
-    graphics_fill_circle(ctx, GPoint(s_ox + c * s_cell + s_cell / 2, s_oy + s_cell / 2), 2);
+    graphics_fill_circle(ctx, GPoint(s_grid.x + c * cell + cell / 2, s_grid.y + cell / 2), 2);
 
   // frog
   if (!s_dead) {
-    int fx = s_ox + s_fcol * s_cell + s_cell / 2;
-    int fy = s_oy + s_frow * s_cell + s_cell / 2;
-    int rr = s_cell / 2 - 2;
+    int fx = s_grid.x + s_fcol * cell + cell / 2;
+    int fy = s_grid.y + s_frow * cell + cell / 2;
+    int rr = cell / 2 - 2;
     graphics_context_set_fill_color(ctx, COLOR_FALLBACK(GColorKellyGreen, GColorWhite));
     graphics_fill_circle(ctx, GPoint(fx, fy), rr);
     graphics_context_set_fill_color(ctx, GColorBrightGreen);

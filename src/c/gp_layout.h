@@ -28,6 +28,26 @@ static inline int gp_edge_inset(int width, int y) {
 #endif
 }
 
+// Cell size in the simulation stays fixed. Only the drawing grid shrinks.
+typedef struct { int x, y, cell; } GPGrid;
+
+static inline GPGrid gp_grid(int w, int h, int cols, int rows, int cell, int border) {
+#ifdef PBL_ROUND
+  // The grid is centered or pushed down to clear the HUD. The bottom
+  // corners are therefore at least as far from the center as the top.
+  for (; cell > 1; cell--) {
+    int x = (w - cols * cell) / 2;
+    int y = (h - rows * cell) / 2;
+    if (y < GP_HUD_H + border) y = GP_HUD_H + border;
+    if (x - border >= gp_edge_inset(w, y + rows * cell + border))
+      return (GPGrid){x, y, cell};
+  }
+#else
+  (void)border;
+#endif
+  return (GPGrid){(w - cols * cell) / 2, GP_HUD_H + (h - GP_HUD_H - rows * cell) / 2, cell};
+}
+
 static inline int gp_hud_inset(int width) {
   return 6 + gp_edge_inset(width, GP_HUD_TEXT_Y);
 }
