@@ -31,6 +31,23 @@ static void setup(int lives) {
   }
 }
 
+static void approach_line(int cannon_x) {
+  setup(1);
+  for (int i = 0; i < NBOMB; ++i) s_bomb[i].active = false;
+  // One alien left in the bottom row, at x=62..77, y=133..143.
+  for (int c = 0; c < ACOLS; ++c) s_alien[AROWS - 1][c] = c == 2;
+  s_killed = ACOLS - 1;
+  s_fx += 12;
+  s_fy += 60;
+  s_march_acc = march_interval() - TICK_MS;
+  s_bul = true; s_bx = s_cannon_x = cannon_x; s_by = s_cannon_y - 6;
+  step();  // Bullet at y=141, then the formation descends.
+  assert(!s_dead && s_fy == 98);
+  // March left twice, then descend again at the opposite edge.
+  march(); march(); march();
+  assert(s_fy == 108);
+}
+
 int main(void) {
   setup(1);
   step();
@@ -50,5 +67,28 @@ int main(void) {
   step();
   assert(!s_dead && s_lives == 1 && s_inv > 0);
   assert(saved == 100 && writes == 0 && pulses == 1);
+
+  approach_line(93);  // Miss. The last alien crosses the line.
+  assert(s_dead && s_record && writes == 1 && pulses == 1);
+
+  approach_line(72);  // Hit. The lowest surviving row ends at 148.
+  assert(!s_alien[AROWS - 1][2] && s_score == 260);
+  assert(!s_dead && writes == 0 && pulses == 0);
+  march(); march(); march();
+  assert(s_dead && s_record && saved == 260 && writes == 1 && pulses == 1);
+
+  // Two empty rows. A lone survivor at the left must still count even
+  // though the other columns only have aliens in the top row.
+  setup(1);
+  for (int c = 0; c < ACOLS; ++c) {
+    s_alien[1][c] = c == 0;
+    s_alien[2][c] = s_alien[3][c] = false;
+  }
+  s_fy = s_cannon_y - s_ay - 11;
+  march();
+  assert(!s_dead);
+  s_fy++;
+  march();
+  assert(s_dead && writes == 1 && pulses == 1);
   return 0;
 }

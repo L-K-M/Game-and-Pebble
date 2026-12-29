@@ -116,10 +116,12 @@ static void drop_bomb(void) {
 
 static void march(void) {
   s_frame ^= 1;
-  int minx = s_w, maxx = 0;
+  int minx = s_w, maxx = 0, lowest = -1;
+  // Scan each column from below so a cleared row no longer threatens the cannon.
   for (int c = 0; c < ACOLS; c++) {
-    for (int r = 0; r < AROWS; r++) {
+    for (int r = AROWS - 1; r >= 0; r--) {
       if (s_alien[r][c]) {
+        if (r > lowest) lowest = r;
         int x = s_fx + c * s_ax;
         if (x < minx) minx = x;
         if (x + s_alien_w > maxx) maxx = x + s_alien_w;
@@ -134,7 +136,7 @@ static void march(void) {
     s_fx += s_dir * 6;
   }
   // reached the cannon line?
-  if (s_fy + (AROWS - 1) * s_ay + 10 >= s_cannon_y) {
+  if (lowest >= 0 && s_fy + lowest * s_ay + 10 >= s_cannon_y) {
     s_dead = true;
     s_record = gp_highscore_submit(GAME_INVADERS, s_score);
     vibes_long_pulse();
