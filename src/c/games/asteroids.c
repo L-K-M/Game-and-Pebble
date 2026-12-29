@@ -198,17 +198,41 @@ static void step(void) {
   if (alive == 0) start_wave();
 }
 
-static void draw_poly_wrapped(GContext *ctx, Asteroid *a) {
+// Keep the original world dimensions, velocities and hit radii. Only the
+// final drawing coordinates move into the visible area below the score.
+static GRect field_bounds(void) {
+#ifdef PBL_ROUND
+  // A square 70% of the diameter fits inside the bezel. Trim its top and
+  // both sides together if the score strip cuts into it.
+  int half = s_w * 35 / 100;
+  int top = s_h / 2 - half;
+  if (top < GP_HUD_H) top = GP_HUD_H;
+  int side = s_h / 2 + half - top;
+  return GRect((s_w - side) / 2, top, side, side);
+#else
+  int height = s_h - GP_HUD_H;
+  int width = s_w * height / s_h;
+  return GRect((s_w - width) / 2, GP_HUD_H, width, height);
+#endif
+}
+
+static GPoint field_point(GRect field, GPoint p) {
+  return GPoint(field.origin.x + p.x * field.size.w / s_w,
+                field.origin.y + p.y * field.size.h / s_h);
+}
+
+static void draw_poly_wrapped(GContext *ctx, GRect field, Asteroid *a) {
   // draw the asteroid, plus copies across edges so wrapping looks seamless
   int r = ast_radius(a->size);
   for (int oy = -1; oy <= 1; oy++) {
     for (int ox = -1; ox <= 1; ox++) {
       float cx = a->x + ox * s_w, cy = a->y + oy * s_h;
       if (cx < -r - 2 || cx > s_w + r + 2 || cy < -r - 2 || cy > s_h + r + 2) continue;
-      GPoint prev = polar(cx, cy, a->angle, r + a->shape[0]);
+      GPoint prev = field_point(field, polar(cx, cy, a->angle, r + a->shape[0]));
       GPoint first = prev;
       for (int k = 1; k < 8; k++) {
-        GPoint p = polar(cx, cy, a->angle + k * (TRIG_MAX_ANGLE / 8), r + a->shape[k]);
+        int angle = a->angle + k * (TRIG_MAX_ANGLE / 8);
+        GPoint p = field_point(field, polar(cx, cy, angle, r + a->shape[k]));
         graphics_draw_line(ctx, prev, p);
         prev = p;
       }
@@ -217,38 +241,65 @@ static void draw_poly_wrapped(GContext *ctx, Asteroid *a) {
   }
 }
 
+static void draw_ship(GContext *ctx, GRect field, float x, float y) {
+  GPoint nose = field_point(field, polar(x, y, s_sangle, 9));
+  GPoint l = field_point(field, polar(x, y, s_sangle + DEG_TO_TRIGANGLE(140), 8));
+  GPoint r = field_point(field, polar(x, y, s_sangle - DEG_TO_TRIGANGLE(140), 8));
+  graphics_context_set_stroke_color(ctx, GColorWhite);
+  graphics_context_set_stroke_width(ctx, 2);
+  graphics_draw_line(ctx, nose, l);
+  graphics_draw_line(ctx, nose, r);
+  graphics_draw_line(ctx, l, r);
+  if (s_thrust && (s_inv / 2) % 2 == 0) {        // flickering exhaust flame
+    GPoint tail = field_point(field, polar(x, y, s_sangle + DEG_TO_TRIGANGLE(180), 11));
+    graphics_context_set_stroke_color(ctx, COLOR_FALLBACK(GColorOrange, GColorWhite));
+    graphics_draw_line(ctx, GPoint((l.x + r.x) / 2, (l.y + r.y) / 2), tail);
+  }
+}
+
 static void render(Layer *layer, GContext *ctx) {
   GRect b = layer_get_bounds(layer);
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, b, 0, GCornerNone);
 
+  GRect field = field_bounds();
+
   // asteroids
   graphics_context_set_stroke_color(ctx, COLOR_FALLBACK(GColorLightGray, GColorWhite));
   graphics_context_set_stroke_width(ctx, 2);
-  for (int i = 0; i < MAX_AST; i++) if (s_ast[i].active) draw_poly_wrapped(ctx, &s_ast[i]);
+  for (int i = 0; i < MAX_AST; i++) if (s_ast[i].active) draw_poly_wrapped(ctx, field, &s_ast[i]);
 
   // bullets
   graphics_context_set_fill_color(ctx, GColorYellow);
   for (int i = 0; i < MAX_BUL; i++)
-    if (s_bul[i].active) graphics_fill_circle(ctx, GPoint((int)s_bul[i].x, (int)s_bul[i].y), 2);
+    if (s_bul[i].active) {
+      GPoint center = GPoint((int)s_bul[i].x, (int)s_bul[i].y);
+      graphics_fill_circle(ctx, field_point(field, center), 2);
+    }
 
   // ship (blink while invulnerable)
   if (!s_dead && !(s_inv > 0 && (s_inv / 4) % 2)) {
-    GPoint nose = polar(s_sx, s_sy, s_sangle, 9);
-    GPoint l = polar(s_sx, s_sy, s_sangle + DEG_TO_TRIGANGLE(140), 8);
-    GPoint r = polar(s_sx, s_sy, s_sangle - DEG_TO_TRIGANGLE(140), 8);
-    graphics_context_set_stroke_color(ctx, GColorWhite);
-    graphics_context_set_stroke_width(ctx, 2);
-    graphics_draw_line(ctx, nose, l);
-    graphics_draw_line(ctx, nose, r);
-    graphics_draw_line(ctx, l, r);
-    if (s_thrust && (s_inv / 2) % 2 == 0) {        // flickering exhaust flame
-      GPoint tail = polar(s_sx, s_sy, s_sangle + DEG_TO_TRIGANGLE(180), 11);
-      graphics_context_set_stroke_color(ctx, COLOR_FALLBACK(GColorOrange, GColorWhite));
-      graphics_draw_line(ctx, GPoint((l.x + r.x) / 2, (l.y + r.y) / 2), tail);
+    // Keep the full triangle readable as it crosses a wrap boundary.
+    for (int oy = -1; oy <= 1; ++oy) {
+      for (int ox = -1; ox <= 1; ++ox) {
+        float x = s_sx + ox * s_w, y = s_sy + oy * s_h;
+        if (x < -11 || x > s_w + 11 || y < -11 || y > s_h + 11) continue;
+        draw_ship(ctx, field, x, y);
+      }
     }
   }
   graphics_context_set_stroke_width(ctx, 1);
+
+  // Cut off the duplicate parts of wrapped shapes outside the field.
+  int left = field.origin.x, right = left + field.size.w;
+  graphics_context_set_fill_color(ctx, GColorBlack);
+  graphics_fill_rect(ctx, GRect(0, 0, left, s_h), 0, GCornerNone);
+  graphics_fill_rect(ctx, GRect(right, 0, s_w - right, s_h), 0, GCornerNone);
+#ifdef PBL_ROUND
+  int top = field.origin.y, bottom = top + field.size.h;
+  graphics_fill_rect(ctx, GRect(0, 0, s_w, top), 0, GCornerNone);
+  graphics_fill_rect(ctx, GRect(0, bottom, s_w, s_h - bottom), 0, GCornerNone);
+#endif
 
   // HUD
   gp_hud(ctx, b, s_score, NULL, GColorCyan);
