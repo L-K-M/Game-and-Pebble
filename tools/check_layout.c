@@ -21,7 +21,30 @@ static void check_box(int width, int height, int x, int y, int w, int h) {
 #endif
 }
 
+static void check_grid(int w, int h, int cols, int rows, int cell, int border) {
+  GPGrid grid = gp_grid(w, h, cols, rows, cell, border);
+  assert(grid.cell >= 7 && grid.cell <= cell);
+  assert(grid.y >= GP_HUD_H);
+#ifdef PBL_ROUND
+  check_box(w, h, grid.x - border, grid.y - border,
+            cols * grid.cell + 2 * border, rows * grid.cell + 2 * border);
+#else
+  assert(grid.cell == cell);
+  assert(grid.x == (w - cols * cell) / 2);
+  assert(grid.y == GP_HUD_H + (h - GP_HUD_H - rows * cell) / 2);
+#endif
+  for (int row = 0; row < rows; row++)
+    for (int col = 0; col < cols; col++)
+      check_box(w, h, grid.x + col * grid.cell, grid.y + row * grid.cell,
+                grid.cell, grid.cell);
+}
+
 static void check_screen(int w, int h) {
+  int play = h - GP_HUD_H;
+  check_grid(w, h, w / 10, play / 10, 10, 2);       // Snake
+  check_grid(w, h, 10, 16, play / 16, 2);           // Blocks
+  check_grid(w, h, 10, play / (w / 10), w / 10, 0); // Frog
+
   int inset = gp_hud_inset(w);
   assert(w - 2 * inset - GP_LIVES_WIDTH - 4 >= 40);
   assert(GP_HUD_TEXT_Y + 15 <= GP_HUD_H && GP_LIVES_Y + 6 <= GP_HUD_H);

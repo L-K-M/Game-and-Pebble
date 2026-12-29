@@ -84,8 +84,8 @@ static void reset_game(void) {
   int ph = b.size.h - hud;
   s_cell = ph / ROWS;
   if (s_cell * COLS > b.size.w - 6) s_cell = (b.size.w - 6) / COLS;
-  s_bx = (b.size.w - s_cell * COLS) / 2;
-  s_by = hud + (ph - s_cell * ROWS) / 2;
+  GPGrid grid = gp_grid(b.size.w, b.size.h, COLS, ROWS, s_cell, 2);
+  s_bx = grid.x; s_by = grid.y; s_cell = grid.cell;
 
   memset(s_board, 0, sizeof(s_board));
   s_score = 0; s_lines = 0; s_level = 1;
@@ -179,13 +179,15 @@ static void render(Layer *layer, GContext *ctx) {
   // NEXT preview in the right margin (if there's room)
   int panel_x = s_bx + COLS * s_cell + 6;
   if (b.size.w - panel_x >= 30) {
+    // Only the middle of a circular screen has room beside the well.
+    int panel_y = PBL_IF_ROUND_ELSE((b.size.h - 46) / 2, s_by);
     graphics_context_set_text_color(ctx, GColorWhite);
-    gp_text(ctx, "NEXT", fonts_get_system_font(FONT_KEY_GOTHIC_14), GRect(panel_x, s_by, 40, 16),
+    gp_text(ctx, "NEXT", fonts_get_system_font(FONT_KEY_GOTHIC_14), GRect(panel_x, panel_y, 40, 16),
             GTextAlignmentLeft);
     int mc = 7;
     for (int k = 0; k < 4; k++) {
       int cx = panel_x + PIECES[s_next][0][k].x * mc;
-      int cy = s_by + 18 + PIECES[s_next][0][k].y * mc;
+      int cy = panel_y + 18 + PIECES[s_next][0][k].y * mc;
       graphics_context_set_fill_color(ctx, piece_color(s_next));
       graphics_fill_rect(ctx, GRect(cx, cy, mc - 1, mc - 1), 1, GCornersAll);
     }
