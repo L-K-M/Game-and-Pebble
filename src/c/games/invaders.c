@@ -1,4 +1,4 @@
-#include "../gp.h"
+#include "../gp_court.h"
 
 // ============================================================================
 //  PEBBLE INVADERS  -  hold the line against the descending alien horde.
@@ -183,16 +183,22 @@ static void step(void) {
   if (s_march_acc >= march_interval()) { s_march_acc = 0; march(); }
 }
 
+// Keep movement and collisions in the original coordinates. Project every
+// part of the playfield together so shots still line up with their targets.
+static GRect field_rect(int x, int y, int width, int height) {
+  return gp_court_rect(GSize(s_w, s_h), GRect(x, y, width, height));
+}
+
 static void draw_alien(GContext *ctx, int x, int y) {
   graphics_context_set_fill_color(ctx, GColorBrightGreen);
-  graphics_fill_rect(ctx, GRect(x, y, s_alien_w, 8), 2, GCornersAll);
+  graphics_fill_rect(ctx, field_rect(x, y, s_alien_w, 8), 2, GCornersAll);
   graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, GRect(x + 2, y + 2, 2, 2), 0, GCornerNone);
-  graphics_fill_rect(ctx, GRect(x + s_alien_w - 4, y + 2, 2, 2), 0, GCornerNone);
+  graphics_fill_rect(ctx, field_rect(x + 2, y + 2, 2, 2), 0, GCornerNone);
+  graphics_fill_rect(ctx, field_rect(x + s_alien_w - 4, y + 2, 2, 2), 0, GCornerNone);
   graphics_context_set_fill_color(ctx, GColorBrightGreen);
   int legdx = s_frame ? 2 : -2;                    // wiggling legs
-  graphics_fill_rect(ctx, GRect(x + legdx + 1, y + 8, 2, 3), 0, GCornerNone);
-  graphics_fill_rect(ctx, GRect(x + s_alien_w - 3 - legdx, y + 8, 2, 3), 0, GCornerNone);
+  graphics_fill_rect(ctx, field_rect(x + legdx + 1, y + 8, 2, 3), 0, GCornerNone);
+  graphics_fill_rect(ctx, field_rect(x + s_alien_w - 3 - legdx, y + 8, 2, 3), 0, GCornerNone);
 }
 
 static void render(Layer *layer, GContext *ctx) {
@@ -210,26 +216,31 @@ static void render(Layer *layer, GContext *ctx) {
     for (int r = 0; r < SH; r++)
       for (int c = 0; c < SW; c++)
         if (s_shield[i][r][c])
-          graphics_fill_rect(ctx, GRect(s_shield_x[i] + c * s_scell, s_shield_y + r * s_scell, s_scell, s_scell), 0, GCornerNone);
+          graphics_fill_rect(ctx, field_rect(s_shield_x[i] + c * s_scell,
+              s_shield_y + r * s_scell, s_scell, s_scell), 0, GCornerNone);
 
   // bombs (red → black on 1-bit displays, i.e. invisible death from above)
   graphics_context_set_stroke_color(ctx, COLOR_FALLBACK(GColorRed, GColorWhite));
   graphics_context_set_stroke_width(ctx, 2);
-  for (int i = 0; i < NBOMB; i++)
-    if (s_bomb[i].active) graphics_draw_line(ctx, GPoint(s_bomb[i].x, s_bomb[i].y), GPoint(s_bomb[i].x, s_bomb[i].y + 5));
+  for (int i = 0; i < NBOMB; i++) {
+    if (!s_bomb[i].active) continue;
+    int x = gp_court_x(s_w, s_bomb[i].x);
+    graphics_draw_line(ctx, GPoint(x, gp_court_y(s_h, s_bomb[i].y)),
+                            GPoint(x, gp_court_y(s_h, s_bomb[i].y + 5)));
+  }
   graphics_context_set_stroke_width(ctx, 1);
 
   // player bullet
   if (s_bul) {
     graphics_context_set_fill_color(ctx, GColorYellow);
-    graphics_fill_rect(ctx, GRect(s_bx - 1, s_by, 2, 6), 0, GCornerNone);
+    graphics_fill_rect(ctx, field_rect(s_bx - 1, s_by, 2, 6), 0, GCornerNone);
   }
 
   // cannon (blink while respawning)
   if (!s_dead && !(s_inv > 0 && (s_inv / 3) % 2)) {
     graphics_context_set_fill_color(ctx, GColorWhite);
-    graphics_fill_rect(ctx, GRect(s_cannon_x - 11, s_cannon_y, 22, 6), 1, GCornersAll);
-    graphics_fill_rect(ctx, GRect(s_cannon_x - 2, s_cannon_y - 5, 4, 6), 1, GCornersTop);
+    graphics_fill_rect(ctx, field_rect(s_cannon_x - 11, s_cannon_y, 22, 6), 1, GCornersAll);
+    graphics_fill_rect(ctx, field_rect(s_cannon_x - 2, s_cannon_y - 5, 4, 6), 1, GCornersTop);
   }
 
   gp_hud(ctx, b, s_score, NULL, GColorBrightGreen);

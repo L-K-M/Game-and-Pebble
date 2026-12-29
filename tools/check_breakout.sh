@@ -18,3 +18,13 @@ for game in breakout pong; do
     -I"$work" -isystem "$headers" "$strip" "check_$game.c" -o "$work/check"
   "$work/check"
 done
+
+# Invaders shares the paddle games' court transform. Check the actual
+# drawing calls on both shapes, using the SDK installed alongside basalt.
+for shape in BASALT:RECT CHALK:ROUND; do
+  include="$headers"
+  if [ "$shape" = CHALK:ROUND ]; then include="$headers/../../chalk/include"; fi
+  "${CC:-cc}" -std=c11 -O2 -ffunction-sections "-DPBL_PLATFORM_${shape%:*}" -DPBL_COLOR "-DPBL_${shape#*:}" \
+    -I"$work" -isystem "$include" "$strip" check_invaders_layout.c -o "$work/check"
+  "$work/check"
+done
