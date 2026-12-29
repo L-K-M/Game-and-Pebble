@@ -11,6 +11,7 @@
 #define MAX_AST   40
 #define MAX_BUL   8
 #define TICK_MS   33
+#define SHIP_RADIUS 6
 
 typedef struct { float x, y, vx, vy; int size; int angle, spin; int8_t shape[8]; bool active; } Asteroid;
 typedef struct { float x, y, vx, vy; int life; bool active; } Bullet;
@@ -39,6 +40,18 @@ static void wrap(float *x, float *y) {
   if (*y < 0) *y += s_h; else if (*y >= s_h) *y -= s_h;
 }
 
+// Measure to the closest copy drawn by draw_poly_wrapped, including corners.
+static float wrapped_gap(float delta, int span) {
+  if (delta < 0) delta = -delta;
+  return delta < span - delta ? delta : span - delta;
+}
+
+static bool within_radius(float dx, float dy, int radius) {
+  dx = wrapped_gap(dx, s_w);
+  dy = wrapped_gap(dy, s_h);
+  return dx * dx + dy * dy < (float)(radius * radius);
+}
+
 static void spawn_ast(float x, float y, int size) {
   for (int i = 0; i < MAX_AST; i++) {
     if (s_ast[i].active) continue;
@@ -60,9 +73,15 @@ static void start_wave(void) {
   int n = 3 + s_wave;
   if (n > 7) n = 7;
   for (int i = 0; i < n; i++) {
-    // spawn around the edges, away from the centre (where the ship is)
     float x = (rand() % 2) ? (rand() % 30) : (s_w - (rand() % 30));
     float y = rand() % s_h;
+    // The ship may be near an edge when the next wave arrives. Leave one
+    // extra rock radius to react. Half a screen moves even the closest
+    // spawn clear without retrying (the shortest screen is 168 px tall).
+    if (within_radius(x - s_sx, y - s_sy, SHIP_RADIUS + 2 * ast_radius(2))) {
+      y += s_h / 2;
+      wrap(&x, &y);
+    }
     spawn_ast(x, y, 2);
   }
   s_wave++;
@@ -156,8 +175,11 @@ static void step(void) {
     int r = ast_radius(s_ast[i].size);
     for (int j = 0; j < MAX_BUL; j++) {
       if (!s_bul[j].active) continue;
-      float dx = s_bul[j].x - s_ast[i].x, dy = s_bul[j].y - s_ast[i].y;
-      if (dx * dx + dy * dy < (float)(r * r)) { s_bul[j].active = false; hit_ast(i); break; }
+      if (within_radius(s_bul[j].x - s_ast[i].x, s_bul[j].y - s_ast[i].y, r)) {
+        s_bul[j].active = false;
+        hit_ast(i);
+        break;
+      }
     }
   }
 
@@ -165,9 +187,11 @@ static void step(void) {
   if (s_inv <= 0) {
     for (int i = 0; i < MAX_AST; i++) {
       if (!s_ast[i].active) continue;
-      int r = ast_radius(s_ast[i].size) + 6;
-      float dx = s_sx - s_ast[i].x, dy = s_sy - s_ast[i].y;
-      if (dx * dx + dy * dy < (float)(r * r)) { lose_life(); break; }
+      int r = ast_radius(s_ast[i].size) + SHIP_RADIUS;
+      if (within_radius(s_sx - s_ast[i].x, s_sy - s_ast[i].y, r)) {
+        lose_life();
+        break;
+      }
     }
   }
 
