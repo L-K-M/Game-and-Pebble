@@ -70,12 +70,13 @@ static void step(void) {
       s_pipe[i].gap_y = rand_gap();
       s_pipe[i].scored = false;
     }
-    // score when cleared
-    if (!s_pipe[i].scored && s_pipe[i].x + PW < s_bird_x) {
+    // The bird can still hit the pipe until its trailing edge passes.
+    const bool cleared = s_pipe[i].x + PW <= s_bird_x - 7;
+    if (!s_pipe[i].scored && cleared) {
       s_pipe[i].scored = true; s_score++; vibes_short_pulse();
     }
     // collision
-    if (s_bird_x + 7 > s_pipe[i].x && s_bird_x - 7 < s_pipe[i].x + PW) {
+    if (!cleared && s_bird_x + 7 > s_pipe[i].x) {
       if (s_by - 7 < s_pipe[i].gap_y - GAP / 2 || s_by + 7 > s_pipe[i].gap_y + GAP / 2) {
         die(); return;
       }
