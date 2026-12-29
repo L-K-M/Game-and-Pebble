@@ -13,6 +13,14 @@ case $(uname -s) in
   Darwin) strip=-Wl,-dead_strip ;;
   *) strip=-Wl,--gc-sections ;;
 esac
-"${CC:-cc}" -std=c11 -O2 -ffunction-sections -DPBL_PLATFORM_BASALT -DPBL_COLOR -DPBL_RECT \
-  -I"$work" -isystem "$headers" "$strip" check_asteroids.c -lm -o "$work/check"
-"$work/check"
+result=0
+for platform in basalt chalk; do
+  case "$platform" in
+    basalt) set -- -DPBL_PLATFORM_BASALT -DPBL_RECT ;;
+    chalk)  set -- -DPBL_PLATFORM_CHALK -DPBL_ROUND ;;
+  esac
+  "${CC:-cc}" -std=c11 -O2 -ffunction-sections -DPBL_COLOR "$@" \
+    -I"$work" -isystem "$headers/../../$platform/include" "$strip" check_asteroids.c -lm -o "$work/check"
+  "$work/check" || result=1
+done
+exit "$result"

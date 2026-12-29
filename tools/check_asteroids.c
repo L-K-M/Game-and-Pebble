@@ -22,6 +22,19 @@ void vibes_long_pulse(void) {}
 int32_t sin_lookup(int32_t angle) { return 0; }
 int32_t cos_lookup(int32_t angle) { return TRIG_MAX_RATIO; }
 
+// Capture the bullet center submitted by the watch renderer.
+static GPoint shot;
+GRect layer_get_bounds(const Layer *layer) { return GRect(0, 0, s_w, s_h); }
+void graphics_context_set_fill_color(GContext *ctx, GColor c) {}
+void graphics_context_set_stroke_color(GContext *ctx, GColor c) {}
+void graphics_context_set_stroke_width(GContext *ctx, uint8_t w) {}
+void graphics_fill_rect(GContext *ctx, GRect r, uint16_t radius, GCornerMask mask) {}
+void graphics_draw_line(GContext *ctx, GPoint a, GPoint b) {}
+void graphics_fill_circle(GContext *ctx, GPoint p, uint16_t radius) { shot = p; }
+void gp_hud(GContext *ctx, GRect b, int score, const char *right, GColor accent) {}
+void gp_overlay_gameover(GContext *ctx, GRect b, const char *title,
+                         int score, int best, bool record, bool blink) {}
+
 static void clear_field(void) {
   for (int i = 0; i < MAX_AST; ++i) s_ast[i].active = false;
   for (int i = 0; i < MAX_BUL; ++i) s_bul[i].active = false;
@@ -75,9 +88,30 @@ static void check_wave(int x, int y, int value) {
   CHECK(s_lives == 3);
 }
 
-static void check_screen(int w, int h) {
+static void check_visible(int w, int h) {
   s_w = w;
   s_h = h;
+  clear_field();
+  // Check all four corners and the midpoint of every side against the
+  // physical display and the opaque band painted last by gp_hud.
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      int x = i * (w - 1) / 2, y = j * (h - 1) / 2;
+      s_bul[0] = (Bullet){.x = x, .y = y, .active = true};
+      shot = GPoint(-1, -1);
+      render(NULL, NULL);
+      CHECK(shot.y >= GP_HUD_H && shot.y < h);
+      CHECK(shot.x >= 0 && shot.x < w);
+#ifdef PBL_ROUND
+      int dx = 2 * shot.x + 1 - w, dy = 2 * shot.y + 1 - h;
+      CHECK(dx * dx + dy * dy < w * w);
+#endif
+    }
+  }
+}
+
+static void check_screen(int w, int h) {
+  check_visible(w, h);
   check_aim(8, 0);
   check_aim(2, 100);
   check_shot(44, 44, 40, 44, true);
@@ -93,13 +127,16 @@ static void check_screen(int w, int h) {
   check_ship(2, 44, w - 2, 44, 2, false);
   check_wave(1, 1, 1);
   check_wave(w - 1, h - 1, 0);
-  fprintf(stderr, "Checked wrapped shots, ship contact and wave starts at %d x %d\n", w, h);
+  fprintf(stderr, "Checked visible field, wrapped shots, ship contact and wave starts at %d x %d\n", w, h);
 }
 
 int main(void) {
-  check_screen(144, 168);
-  check_screen(200, 228);
+#ifdef PBL_ROUND
   check_screen(180, 180);
   check_screen(260, 260);
+#else
+  check_screen(144, 168);
+  check_screen(200, 228);
+#endif
   return failures != 0;
 }
